@@ -15,6 +15,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final DateFormat _dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
   @override
   void initState() {
@@ -118,9 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             ),
           ),
-          trailing: isSelected
-              ? Icon(Icons.check, color: primaryColor)
-              : null,
+          trailing: isSelected ? Icon(Icons.check, color: primaryColor) : null,
           onTap: () {
             provider.changeSortOption(option);
             Navigator.pop(context);
@@ -152,15 +151,14 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Cancelar',
-              style: TextStyle(color: Colors.grey[600]),
-            ),
+            child: Text('Cancelar', style: TextStyle(color: Colors.grey[600])),
           ),
           ElevatedButton(
             onPressed: () {
-              Provider.of<NotesProvider>(context, listen: false)
-                  .deleteNote(note.id!);
+              Provider.of<NotesProvider>(
+                context,
+                listen: false,
+              ).deleteNote(note.id!);
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(
@@ -220,17 +218,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 hintText: 'Buscar notas...',
                 hintStyle: const TextStyle(color: Color(0xB3FFFFFF)),
                 prefixIcon: const Icon(Icons.search, color: Colors.white),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.white),
-                        onPressed: () {
-                          _searchController.clear();
-                          Provider.of<NotesProvider>(context, listen: false)
-                              .searchNotes('');
-                          setState(() {});
-                        },
-                      )
-                    : null,
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _searchController,
+                  builder: (context, value, child) {
+                    return value.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: Colors.white),
+                            onPressed: () {
+                              _searchController.clear();
+                              Provider.of<NotesProvider>(
+                                context,
+                                listen: false,
+                              ).searchNotes('');
+                            },
+                          )
+                        : const SizedBox.shrink();
+                  },
+                ),
                 filled: true,
                 fillColor: const Color(0x33FFFFFF),
                 border: OutlineInputBorder(
@@ -240,9 +244,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
               ),
               onChanged: (value) {
-                Provider.of<NotesProvider>(context, listen: false)
-                    .searchNotes(value);
-                setState(() {});
+                Provider.of<NotesProvider>(
+                  context,
+                  listen: false,
+                ).searchNotes(value);
               },
             ),
           ),
@@ -285,12 +290,36 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: notesProvider.notes.length,
-                  itemBuilder: (context, index) {
-                    final note = notesProvider.notes[index];
-                    return _buildNoteCard(note);
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Si la pantalla es ancha (Web/PC), mostramos una cuadrícula
+                    if (constraints.maxWidth > 600) {
+                      return GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent:
+                                  400, // Ancho máximo de cada tarjeta
+                              crossAxisSpacing: 16,
+                              mainAxisSpacing:
+                                  0, // Las tarjetas ya tienen margin inferior
+                              mainAxisExtent:
+                                  150, // Altura aproximada de tu tarjeta
+                            ),
+                        itemCount: notesProvider.notes.length,
+                        itemBuilder: (context, index) {
+                          return _buildNoteCard(notesProvider.notes[index]);
+                        },
+                      );
+                    }
+                    // Si es una pantalla pequeña (móvil), mantenemos la lista
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: notesProvider.notes.length,
+                      itemBuilder: (context, index) {
+                        return _buildNoteCard(notesProvider.notes[index]);
+                      },
+                    );
                   },
                 );
               },
@@ -312,8 +341,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildNoteCard(Note note) {
-    final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
-
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
@@ -324,9 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (context) => AddNoteScreen(note: note),
-            ),
+            MaterialPageRoute(builder: (context) => AddNoteScreen(note: note)),
           );
         },
         child: Padding(
@@ -356,31 +381,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                note.description,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                  height: 1.4,
+              Expanded(
+                child: Text(
+                  note.description,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withOpacity(0.7),
+                    height: 1.4,
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(
-                    Icons.access_time,
-                    size: 14,
-                    color: Colors.grey[500],
-                  ),
+                  Icon(Icons.access_time, size: 14, color: Colors.grey[500]),
                   const SizedBox(width: 4),
                   Text(
-                    dateFormat.format(note.createdAt),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[500],
-                    ),
+                    _dateFormat.format(note.createdAt),
+                    style: TextStyle(fontSize: 12, color: Colors.grey[500]),
                   ),
                 ],
               ),
